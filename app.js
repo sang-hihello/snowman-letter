@@ -132,7 +132,8 @@ function mock(fn, a) {
     case 'create_village': { if (!nick || nick.length > 8 || !pinOk(a.p_pin)) return bad('INVALID'); const c = code(); db.v[c] = { nickname: nick, pin: a.p_pin, men: [] }; save(); return { ok: true, code: c, nickname: nick }; }
     case 'get_village': { const v = db.v[a.p_code]; if (!v) return bad('NOT_FOUND'); return { ok: true, code: a.p_code, nickname: v.nickname, snowmen: v.men.map(m => ({ id: m.id, design: m.design, nick: m.nick })) }; }
     case 'add_snowman': { const v = db.v[a.p_code]; if (!v) return bad('NOT_FOUND'); const msg = (a.p_msg || '').trim(); if (!nick || nick.length > 8 || !msg || msg.length > 1000) return bad('INVALID'); v.men.push({ id: code(), design: a.p_design, nick, msg, read: false }); save(); return { ok: true }; }
-    case 'owner_get': { const e = own(a.p_code, a.p_pin); if (e) return bad(e); const v = db.v[a.p_code]; return { ok: true, code: a.p_code, nickname: v.nickname, snowmen: v.men, plazas: Object.entries(db.p).filter(([, p]) => p.villages.includes(a.p_code)).map(([c, p]) => ({ code: c, name: p.name, count: p.villages.length })) }; }
+    case 'owner_get': { const e = own(a.p_code, a.p_pin); if (e) return bad(e); const v = db.v[a.p_code]; return { ok: true, code: a.p_code, nickname: v.nickname, snowmen: v.men, plazas: Object.entries(db.p).filter(([c, p]) => p.villages.includes(a.p_code) || (v.seen || []).includes(c)).map(([c, p]) => ({ code: c, name: p.name, count: p.villages.length })) }; }
+    case 'remember_plaza': { if (!db.p[a.p_plaza]) return bad('NOT_FOUND'); const e = own(a.p_village, a.p_pin); if (e) return bad(e); const v = db.v[a.p_village]; v.seen = v.seen || []; if (!v.seen.includes(a.p_plaza)) v.seen.push(a.p_plaza); save(); return { ok: true }; }
     case 'mark_read': { const e = own(a.p_code, a.p_pin); if (e) return bad(e); const m = db.v[a.p_code].men.find(m => m.id === a.p_id); if (m) m.read = true; save(); return { ok: true }; }
     case 'create_plaza': { if (!nick || nick.length > 12) return bad('INVALID'); const c = code(); db.p[c] = { name: nick, villages: [] }; save(); return { ok: true, code: c, name: nick }; }
     case 'get_plaza': { const p = db.p[a.p_code]; if (!p) return bad('NOT_FOUND'); return { ok: true, code: a.p_code, name: p.name, villages: p.villages.filter(c => db.v[c]).map(c => ({ code: c, nickname: db.v[c].nickname, count: db.v[c].men.length })) }; }
@@ -297,8 +298,16 @@ function setUrl(replace) {
   try { history[replace ? 'replaceState' : 'pushState']({ screen: S.screen }, '', url); } catch (e) { /* file:// 등에서는 주소를 못 바꿔도 계속 동작 */ }
 }
 function go(screen, replace) { S.screen = screen; S.sheet = ''; S.open = null; setUrl(replace); render(); if (screen === 'home') loadHome(); }
+// 이 기기가 아는 광장을 내 마을에 기억시켜, 다른 기기에서도 보이게
+function pushPlazas(codes) {
+  const done = ls.get('sv_synced', []);
+  for (const [vc, o] of Object.entries(owners())) for (const pc of codes || Object.keys(plazas())) {
+    const key = vc + ':' + pc; if (done.includes(key)) continue;
+    rpc('remember_plaza', { p_village: vc, p_pin: o.pin, p_plaza: pc }).then(r => { if (r && r.ok) { const d = ls.get('sv_synced', []); if (!d.includes(key)) { d.push(key); ls.set('sv_synced', d); } } });
+  }
+}
 // 서버가 알려 준 "내 마을이 등록된 광장"을 이 기기에 기억
-function syncPlazas(r) { for (const p of (r && r.plazas) || []) { setPlaza(p.code, p.name); S.home.p[p.code] = { count: p.count }; } }
+function syncPlazas(r) { for (const p of (r && r.plazas) || []) { setPlaza(p.code, p.name); S.home.p[p.code] = { count: p.count }; } pushPlazas(); }
 // 홈 카드에 보여 줄 눈사람 수, 새 편지 수, 광장의 마을 수
 async function loadHome() {
   const jobs = [
@@ -330,7 +339,7 @@ async function openPlaza(code, replace) {
   S.screen = 'loading'; S.sheet = ''; S.open = null; render();
   const r = await rpc('get_plaza', { p_code: code });
   if (!r.ok) { if (r.error === 'NOT_FOUND') dropPlaza(code); S.p = null; S.plazaCode = ''; return go('missing', replace); }
-  S.p = { code: r.code, name: r.name, villages: r.villages || [] }; S.plazaCode = r.code; setPlaza(r.code, r.name);
+  S.p = { code: r.code, name: r.name, villages: r.villages || [] }; S.plazaCode = r.code; setPlaza(r.code, r.name); pushPlazas([r.code]);
   go('plaza', replace);
 }
 async function route() {
@@ -425,7 +434,7 @@ async function act(a, b, e) {
     if (!n) return err('닉네임을 적어 주세요.'); if (!pinOk(p)) return err('비밀번호는 숫자 4자리로 적어 주세요.');
     busy(b, true); const r = await rpc('create_village', { p_nickname: n, p_pin: p }); busy(b, false);
     if (!r.ok) return err(errText(r));
-    setOwner(r.code, p, r.nickname); S.v = { code: r.code, nickname: r.nickname, men: [] }; S.owner = true; S.pin = p;
+    setOwner(r.code, p, r.nickname); pushPlazas(); S.v = { code: r.code, nickname: r.nickname, men: [] }; S.owner = true; S.pin = p;
     if (S.joinPlaza) { const j = await rpc('plaza_register', { p_plaza: S.joinPlaza, p_village: r.code, p_pin: p }); S.plazaCode = j.ok ? S.joinPlaza : ''; S.joinPlaza = ''; } else { S.plazaCode = ''; S.p = null; }
     return go('share');
   }
@@ -453,7 +462,7 @@ async function act(a, b, e) {
     const n = val('pname'); if (!n) return err('광장 이름을 적어 주세요.');
     busy(b, true); const r = await rpc('create_plaza', { p_name: n }); busy(b, false);
     if (!r.ok) return err(errText(r));
-    S.p = { code: r.code, name: r.name, villages: [] }; S.plazaCode = r.code; setPlaza(r.code, r.name); return go('pshare');
+    S.p = { code: r.code, name: r.name, villages: [] }; S.plazaCode = r.code; setPlaza(r.code, r.name); pushPlazas([r.code]); return go('pshare');
   }
   if (a === 'reg' || a === 'regmine') {
     let c, p;

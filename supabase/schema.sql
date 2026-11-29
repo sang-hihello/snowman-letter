@@ -40,12 +40,20 @@ create table if not exists public.plaza_villages (
   primary key (plaza_id, village_id)
 );
 
+create table if not exists public.village_plazas (
+  village_id uuid not null references public.villages(id) on delete cascade,
+  plaza_id uuid not null references public.plazas(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (village_id, plaza_id)
+);
+
 -- 테이블 직접 접근 차단 (정책이 없으므로 anon 은 아무것도 못 함)
 alter table public.villages enable row level security;
 alter table public.snowmen enable row level security;
 alter table public.plazas enable row level security;
 alter table public.plaza_villages enable row level security;
-revoke all on public.villages, public.snowmen, public.plazas, public.plaza_villages from anon, authenticated;
+alter table public.village_plazas enable row level security;
+revoke all on public.villages, public.snowmen, public.plazas, public.plaza_villages, public.village_plazas from anon, authenticated;
 
 -- ---------- 내부 도우미 ----------
 create or replace function public._new_code() returns text
@@ -132,9 +140,27 @@ begin
     'snowmen', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'design', s.design, 'nick', s.nick, 'msg', s.msg, 'read', s.is_read) order by s.created_at)
                 from public.snowmen s where s.village_id = v_id), '[]'::jsonb),
     'plazas', coalesce((select jsonb_agg(jsonb_build_object('code', p.code, 'name', p.name,
-                       'count', (select count(*) from public.plaza_villages x where x.plaza_id = p.id)) order by pv.created_at)
-                from public.plaza_villages pv join public.plazas p on p.id = pv.plaza_id
-               where pv.village_id = v_id), '[]'::jsonb));
+                       'count', (select count(*) from public.plaza_villages x where x.plaza_id = p.id)) order by p.created_at)
+                from public.plazas p
+               where p.id in (select pv.plaza_id from public.plaza_villages pv where pv.village_id = v_id
+                              union
+                              select vp.plaza_id from public.village_plazas vp where vp.village_id = v_id)), '[]'::jsonb));
+end $$;
+
+-- 내가 다녀간 광장을 내 마을에 기억 (다른 기기에서도 홈에 보이도록)
+create or replace function public.remember_plaza(p_village text, p_pin text, p_plaza text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_pid uuid; v_id uuid; v_err text;
+begin
+  select id into v_pid from public.plazas where code = p_plaza;
+  if v_pid is null then return jsonb_build_object('ok', false, 'error', 'NOT_FOUND'); end if;
+  select c.v_id, c.v_err into v_id, v_err from public._check_owner(p_village, p_pin) c;
+  if v_id is null then return jsonb_build_object('ok', false, 'error', v_err); end if;
+  if (select count(*) from public.village_plazas where village_id = v_id) >= 100 then
+    return jsonb_build_object('ok', false, 'error', 'FULL');
+  end if;
+  insert into public.village_plazas (village_id, plaza_id) values (v_id, v_pid) on conflict do nothing;
+  return jsonb_build_object('ok', true);
 end $$;
 
 create or replace function public.mark_read(p_code text, p_pin text, p_id uuid) returns jsonb
@@ -212,5 +238,6 @@ grant execute on function
   public.create_village(text, text), public.get_village(text), public.add_snowman(text, jsonb, text, text),
   public.owner_get(text, text), public.mark_read(text, text, uuid),
   public.create_plaza(text), public.get_plaza(text),
-  public.plaza_register(text, text, text), public.plaza_unregister(text, text, text)
+  public.plaza_register(text, text, text), public.plaza_unregister(text, text, text),
+  public.remember_plaza(text, text, text)
 to anon, authenticated;
