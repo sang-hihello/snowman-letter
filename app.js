@@ -179,7 +179,7 @@ function view() {
       return `<div class="scr home"><h3>눈사람 마을</h3>`
         + `<section><h4>내 마을</h4>${vcards || `<p class="fine">아직 내 마을이 없어요. 마을을 만들면 눈사람 편지를 받을 수 있어요.</p><button class="btn pri" data-act="go" data-to="create">내 마을 만들기</button>`}</section>`
         + `<section><h4>내 광장</h4>${pcards || `<p class="fine">광장을 만들면 여러 마을을 링크 하나로 모을 수 있어요.</p><button class="btn" data-act="go" data-to="pcreate">그룹 광장 만들기</button>`}</section>`
-        + `<div class="hlinks">${mine.length ? `<button class="link" data-act="go" data-to="create">마을 하나 더 만들기</button>` : ''}${pz.length ? `<button class="link" data-act="go" data-to="pcreate">광장 하나 더 만들기</button>` : ''}<button class="link" data-act="go" data-to="find">다른 기기에서 만든 마을 찾기</button></div></div>`;
+        + `<div class="hlinks">${pz.length ? `<button class="link" data-act="go" data-to="pcreate">광장 하나 더 만들기</button>` : ''}<button class="link" data-act="go" data-to="find">다른 기기에서 만든 마을 찾기</button></div></div>`;
     }
     case 'create': return `${back}<div class="scr"><h3>내 마을 만들기</h3><label>닉네임<small>8자까지. 서연이라고 쓰면 서연의 마을이 돼요. 다른 사람과 겹쳐도 괜찮아요</small><input id="vname" maxlength="8" autocomplete="off" placeholder="예: 서연"></label><label>비밀번호<small>숫자 4자리. 편지를 읽을 때 필요하고 다시 찾을 수 없어요</small>${pinField('vpw')}</label><p class="err" id="err" role="alert"></p><button class="btn pri" data-act="create">마을 만들기</button></div>`;
     case 'find': return `${back}<div class="scr"><h3>내 마을 찾기</h3><p>마을 링크와 비밀번호를 넣으면 주인으로 들어가요.</p><label>마을 링크<input id="fname" autocomplete="off" placeholder="받아 둔 링크를 붙여넣어 주세요"></label><label>비밀번호${pinField('fpw')}</label><p class="err" id="err" role="alert"></p><button class="btn pri" data-act="find">들어가기</button></div>`;
