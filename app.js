@@ -71,7 +71,10 @@ const STARS = [[28, 92], [66, 124], [112, 84], [156, 112], [204, 90], [238, 136]
 function hillBg() {
   const k = sky();
   return `<svg class="bg" viewBox="0 70 340 152" aria-hidden="true"><rect y="70" width="340" height="152" fill="${k.sky}"/>${k.night ? STARS : ''}`
-    + G(`${k.night ? '<circle cx="284" cy="108" r="16" fill="#f6e9b8"/>' : ''}<path d="M-20 208C60 192 120 204 170 198C230 190 290 202 360 194V260H-20Z" fill="${k.ground}"/>${house(34, 201, 38, 28, '#b9a3d6', '#8a5a3c')}${tree(96, 203, .65)}${house(258, 197, 42, 30, '#fffdf8', '#e88aa6')}${tree(322, 199, .75)}`) + `</svg>`;
+    + G(`${k.night ? '<circle cx="284" cy="108" r="16" fill="#f6e9b8"/>' : ''}<path d="M-20 208C60 192 120 204 170 198C230 190 290 202 360 194V260H-20Z" fill="${k.ground}"/>${house(34, 201, 38, 28, '#b9a3d6', '#8a5a3c')}${tree(96, 203, .65)}${house(258, 197, 42, 30, '#fffdf8', '#e88aa6')}${tree(322, 199, .75)}${fl('rect', 'x="176" y="152" width="4" height="52" rx="1"', '#6b4d3a')}${fl('path', 'd="M170 152L186 152L183 140L173 140Z"', k.night ? '#ffe9a3' : '#fffdf8')}${fl('rect', 'x="171" y="136" width="14" height="5" rx="2"', '#6b4d3a')}`)
+    + (k.night ? `<defs><radialGradient id="lglow"><stop offset="0" stop-color="#ffe9a3" stop-opacity=".8"/><stop offset=".45" stop-color="#ffe9a3" stop-opacity=".3"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient></defs>`
+      + `<circle cx="178" cy="147" r="44" fill="url(#lglow)"/><ellipse cx="178" cy="207" rx="38" ry="8" fill="#ffe9a3" opacity=".3"/>`
+      + `<circle cx="46" cy="186" r="24" fill="url(#lglow)" opacity=".85"/><circle cx="271" cy="181" r="26" fill="url(#lglow)" opacity=".85"/>` : '') + `</svg>`;
 }
 const DOOR = [['#b9a3d6', '#8a5a3c'], ['#fffdf8', '#e9953b'], ['#e5bf45', '#5d8dc6'], ['#fffdf8', '#e88aa6'], ['#cfe3ee', '#d6574c'], ['#f6e3a1', '#8db35a']];
 const miniHouse = i => { const [w, r] = DOOR[i % DOOR.length]; return `<svg viewBox="0 0 80 66" aria-hidden="true">${G(fl('rect', 'x="16" y="34" width="48" height="28"', w) + fl('path', 'd="M8 36L40 10L72 36Z"', r) + `<path d="M12 31C20 16 32 6 40 8C48 6 60 16 68 31C54 25 26 25 12 31Z" fill="#fffdf8"/><circle cx="33" cy="46" r="2" fill="#5b4334"/><circle cx="47" cy="46" r="2" fill="#5b4334"/><circle cx="40" cy="53" r="2.4" fill="#e88aa6"/>`)}</svg>`; };
@@ -129,7 +132,7 @@ function mock(fn, a) {
     case 'create_village': { if (!nick || nick.length > 8 || !pinOk(a.p_pin)) return bad('INVALID'); const c = code(); db.v[c] = { nickname: nick, pin: a.p_pin, men: [] }; save(); return { ok: true, code: c, nickname: nick }; }
     case 'get_village': { const v = db.v[a.p_code]; if (!v) return bad('NOT_FOUND'); return { ok: true, code: a.p_code, nickname: v.nickname, snowmen: v.men.map(m => ({ id: m.id, design: m.design, nick: m.nick })) }; }
     case 'add_snowman': { const v = db.v[a.p_code]; if (!v) return bad('NOT_FOUND'); const msg = (a.p_msg || '').trim(); if (!nick || nick.length > 8 || !msg || msg.length > 1000) return bad('INVALID'); v.men.push({ id: code(), design: a.p_design, nick, msg, read: false }); save(); return { ok: true }; }
-    case 'owner_get': { const e = own(a.p_code, a.p_pin); if (e) return bad(e); const v = db.v[a.p_code]; return { ok: true, code: a.p_code, nickname: v.nickname, snowmen: v.men }; }
+    case 'owner_get': { const e = own(a.p_code, a.p_pin); if (e) return bad(e); const v = db.v[a.p_code]; return { ok: true, code: a.p_code, nickname: v.nickname, snowmen: v.men, plazas: Object.entries(db.p).filter(([, p]) => p.villages.includes(a.p_code)).map(([c, p]) => ({ code: c, name: p.name, count: p.villages.length })) }; }
     case 'mark_read': { const e = own(a.p_code, a.p_pin); if (e) return bad(e); const m = db.v[a.p_code].men.find(m => m.id === a.p_id); if (m) m.read = true; save(); return { ok: true }; }
     case 'create_plaza': { if (!nick || nick.length > 12) return bad('INVALID'); const c = code(); db.p[c] = { name: nick, villages: [] }; save(); return { ok: true, code: c, name: nick }; }
     case 'get_plaza': { const p = db.p[a.p_code]; if (!p) return bad('NOT_FOUND'); return { ok: true, code: a.p_code, name: p.name, villages: p.villages.filter(c => db.v[c]).map(c => ({ code: c, nickname: db.v[c].nickname, count: db.v[c].men.length })) }; }
@@ -294,12 +297,14 @@ function setUrl(replace) {
   try { history[replace ? 'replaceState' : 'pushState']({ screen: S.screen }, '', url); } catch (e) { /* file:// 등에서는 주소를 못 바꿔도 계속 동작 */ }
 }
 function go(screen, replace) { S.screen = screen; S.sheet = ''; S.open = null; setUrl(replace); render(); if (screen === 'home') loadHome(); }
+// 서버가 알려 준 "내 마을이 등록된 광장"을 이 기기에 기억
+function syncPlazas(r) { for (const p of (r && r.plazas) || []) { setPlaza(p.code, p.name); S.home.p[p.code] = { count: p.count }; } }
 // 홈 카드에 보여 줄 눈사람 수, 새 편지 수, 광장의 마을 수
 async function loadHome() {
   const jobs = [
     ...Object.entries(owners()).map(async ([c, o]) => {
       const r = await rpc('owner_get', { p_code: c, p_pin: o.pin });
-      if (r.ok) S.home.v[c] = { count: r.snowmen.length, un: r.snowmen.filter(m => !m.read).length };
+      if (r.ok) { S.home.v[c] = { count: r.snowmen.length, un: r.snowmen.filter(m => !m.read).length }; syncPlazas(r); }
       else if (r.error === 'NOT_FOUND' || r.error === 'WRONG_PIN') dropOwner(c);
     }),
     ...Object.keys(plazas()).map(async c => {
@@ -315,7 +320,7 @@ async function loadHome() {
 async function openVillage(code, replace) {
   S.screen = 'loading'; S.sheet = ''; S.open = null; render();
   const o = owners()[code]; let r = null; S.owner = false; S.pin = '';
-  if (o) { r = await rpc('owner_get', { p_code: code, p_pin: o.pin }); if (r.ok) { S.owner = true; S.pin = o.pin; } else if (r.error === 'WRONG_PIN' || r.error === 'NOT_FOUND') { dropOwner(code); r = null; } else r = null; }
+  if (o) { r = await rpc('owner_get', { p_code: code, p_pin: o.pin }); if (r.ok) { S.owner = true; S.pin = o.pin; syncPlazas(r); } else if (r.error === 'WRONG_PIN' || r.error === 'NOT_FOUND') { dropOwner(code); r = null; } else r = null; }
   if (!r) r = await rpc('get_village', { p_code: code });
   if (!r.ok) { S.v = null; return go('missing', replace); }
   S.v = { code: r.code, nickname: r.nickname, men: r.snowmen || [] };
@@ -395,7 +400,7 @@ async function act(a, b, e) {
   if (a === 'toplaza') return openPlaza(S.plazaCode || (S.p && S.p.code));
   if (a === 'enterv') return openVillage(b.dataset.c);
   if (a === 'newforplaza') { S.joinPlaza = S.p.code; return go('create'); }
-  if (a === 'copy') { const t = b.closest('.linkbox')?.querySelector('span')?.textContent || (S.screen === 'plaza' ? pLink(S.p.code) : vLink(S.v.code)); return copyText(t); }
+  if (a === 'copy') { const pz = S.screen === 'plaza' || S.screen === 'pshare'; return copyText(pz ? `${S.p.name}에 놀러 오세요 ☃️\n${pLink(S.p.code)}` : `${vname(S.v.nickname)}에 눈사람을 세워 주세요 ☃️\n${vLink(S.v.code)}`); }
   if (a === 'sky') { skyPick = sky().night ? 'day' : 'night'; return render(); }
   if (a === 'pinopen') { S.sheet = 'pin'; render(); return $('pin')?.focus(); }
   if (a === 'unregopen') { S.sheet = 'unreg'; return render(); }
@@ -429,13 +434,13 @@ async function act(a, b, e) {
     if (!c) return err('마을 링크를 붙여넣어 주세요.'); if (!pinOk(p)) return err('비밀번호는 숫자 4자리로 적어 주세요.');
     busy(b, true); const r = await rpc('owner_get', { p_code: c, p_pin: p }); busy(b, false);
     if (!r.ok) return err(errText(r));
-    setOwner(c, p, r.nickname); S.plazaCode = ''; S.p = null; return openVillage(c);
+    setOwner(c, p, r.nickname); syncPlazas(r); S.plazaCode = ''; S.p = null; return openVillage(c);
   }
   if (a === 'enter') {
     const p = val('pin'); if (!pinOk(p)) return err('숫자 4자리를 입력해 주세요.');
     busy(b, true); const r = await rpc('owner_get', { p_code: S.v.code, p_pin: p }); busy(b, false);
     if (!r.ok) return err(errText(r));
-    setOwner(S.v.code, p, r.nickname); S.owner = true; S.pin = p; S.v.men = r.snowmen || []; S.sheet = ''; return render();
+    setOwner(S.v.code, p, r.nickname); syncPlazas(r); S.owner = true; S.pin = p; S.v.men = r.snowmen || []; S.sheet = ''; return render();
   }
   if (a === 'plant') {
     const m = val('msg'), n = val('nick');

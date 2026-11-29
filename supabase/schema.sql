@@ -128,9 +128,13 @@ begin
   select c.v_id, c.v_err into v_id, v_err from public._check_owner(p_code, p_pin) c;
   if v_id is null then return jsonb_build_object('ok', false, 'error', v_err); end if;
   select nickname into v_nick from public.villages where id = v_id;
-  return jsonb_build_object('ok', true, 'code', p_code, 'nickname', v_nick, 'snowmen',
-    coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'design', s.design, 'nick', s.nick, 'msg', s.msg, 'read', s.is_read) order by s.created_at)
-                from public.snowmen s where s.village_id = v_id), '[]'::jsonb));
+  return jsonb_build_object('ok', true, 'code', p_code, 'nickname', v_nick,
+    'snowmen', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'design', s.design, 'nick', s.nick, 'msg', s.msg, 'read', s.is_read) order by s.created_at)
+                from public.snowmen s where s.village_id = v_id), '[]'::jsonb),
+    'plazas', coalesce((select jsonb_agg(jsonb_build_object('code', p.code, 'name', p.name,
+                       'count', (select count(*) from public.plaza_villages x where x.plaza_id = p.id)) order by pv.created_at)
+                from public.plaza_villages pv join public.plazas p on p.id = pv.plaza_id
+               where pv.village_id = v_id), '[]'::jsonb));
 end $$;
 
 create or replace function public.mark_read(p_code text, p_pin text, p_id uuid) returns jsonb
