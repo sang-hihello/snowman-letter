@@ -61,10 +61,17 @@ const tree = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${fl(
 const house = (x, y, w, h, wall, roof) => fl('rect', `x="${x}" y="${y - h}" width="${w}" height="${h}"`, wall) + fl('path', `d="M${x - 7} ${y - h + 2}L${x + w / 2} ${y - h - w * .5}L${x + w + 7} ${y - h + 2}Z"`, roof)
   + `<path d="M${x - 3} ${y - h - 3}Q${x + w / 2} ${y - h - w * 1.12} ${x + w + 3} ${y - h - 3}Q${x + w / 2} ${y - h - w * .5} ${x - 3} ${y - h - 3}Z" fill="#fffdf8"/>`
   + fl('rect', `x="${x + w * .18}" y="${y - h * .72}" width="${w * .26}" height="${w * .26}" rx="1.5"`, '#f6e3a1') + fl('rect', `x="${x + w * .6}" y="${y - h * .58}" width="${w * .24}" height="${h * .58}" rx="2"`, '#8a5a3c');
+// 낮밤: 기본은 시간(저녁 6시~아침 6시는 밤), 버튼으로 바꾸면 이번 방문 동안 유지
+let skyPick = '';
+function sky() {
+  const h = new Date().getHours(), night = skyPick ? skyPick === 'night' : (h >= 18 || h < 6);
+  return night ? { night, sky: '#2c3a5e', ground: '#bcc9e0', shadow: '#a2b2cf' } : { night, sky: '#a9cbdb', ground: '#e6f0f6', shadow: '#c9dbe7' };
+}
+const STARS = [[28, 92], [66, 124], [112, 84], [156, 112], [204, 90], [238, 136], [312, 86], [326, 142], [88, 154], [186, 152], [262, 78]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="1.7" fill="#f6e3a1"/>`).join('');
 function hillBg() {
-  let f = ''; for (let i = 0; i < 14; i++) f += `<circle cx="${(i * 97 + 20) % 340}" cy="${(i * 61 + 14) % 185}" r="${1.4 + (i % 3)}" fill="#fffdf8" opacity=".9"/>`;
-  return `<svg class="bg" viewBox="0 70 340 152" aria-hidden="true"><rect y="70" width="340" height="152" fill="#a9cbdb"/>${f}`
-    + G(`<path d="M-20 208C60 192 120 204 170 198C230 190 290 202 360 194V260H-20Z" fill="#e6f0f6"/>${house(34, 201, 38, 28, '#b9a3d6', '#8a5a3c')}${tree(96, 203, .65)}${house(258, 197, 42, 30, '#fffdf8', '#e88aa6')}${tree(322, 199, .75)}`) + `</svg>`;
+  const k = sky();
+  return `<svg class="bg" viewBox="0 70 340 152" aria-hidden="true"><rect y="70" width="340" height="152" fill="${k.sky}"/>${k.night ? STARS : ''}`
+    + G(`${k.night ? '<circle cx="284" cy="108" r="16" fill="#f6e9b8"/>' : ''}<path d="M-20 208C60 192 120 204 170 198C230 190 290 202 360 194V260H-20Z" fill="${k.ground}"/>${house(34, 201, 38, 28, '#b9a3d6', '#8a5a3c')}${tree(96, 203, .65)}${house(258, 197, 42, 30, '#fffdf8', '#e88aa6')}${tree(322, 199, .75)}`) + `</svg>`;
 }
 const DOOR = [['#b9a3d6', '#8a5a3c'], ['#fffdf8', '#e9953b'], ['#e5bf45', '#5d8dc6'], ['#fffdf8', '#e88aa6'], ['#cfe3ee', '#d6574c'], ['#f6e3a1', '#8db35a']];
 const miniHouse = i => { const [w, r] = DOOR[i % DOOR.length]; return `<svg viewBox="0 0 80 66" aria-hidden="true">${G(fl('rect', 'x="16" y="34" width="48" height="28"', w) + fl('path', 'd="M8 36L40 10L72 36Z"', r) + `<path d="M12 31C20 16 32 6 40 8C48 6 60 16 68 31C54 25 26 25 12 31Z" fill="#fffdf8"/><circle cx="33" cy="46" r="2" fill="#5b4334"/><circle cx="47" cy="46" r="2" fill="#5b4334"/><circle cx="40" cy="53" r="2.4" fill="#e88aa6"/>`)}</svg>`; };
@@ -141,7 +148,8 @@ const S = {
 const BACK = { create: 'home', find: 'home', pcreate: 'home', build: 'village', write: 'build', preg: 'plaza' };
 
 /* ---------- 화면 ---------- */
-const homeBtn = `<button class="link" data-act="home">홈</button>`;
+const LOGO = `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26" fill="#8fbdd2"/><circle cx="50" cy="66" r="24" fill="#fff"/><circle cx="50" cy="34" r="17" fill="#fff"/><circle cx="44" cy="32" r="2.6" fill="#2f4f8f"/><circle cx="56" cy="32" r="2.6" fill="#2f4f8f"/><path d="M50 36l14 3-14 3z" fill="#e9953b"/></svg>`;
+const homeBtn = `<button class="btn sm homeb" data-act="home" aria-label="홈으로">${LOGO}<span>홈</span></button>`;
 const back = `<div class="backrow split"><button class="link" data-act="back">‹ 뒤로</button>${homeBtn}</div>`;
 const homeRow = `<div class="backrow split"><span></span>${homeBtn}</div>`;
 const prevw = c => `<span class="prev">${snowman(c)}</span>`;
@@ -149,10 +157,12 @@ const chips = k => `<div class="opt"><b>${OPT_LABEL[k]}</b><div class="chips">${
 const pinField = id => `<input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="숫자 4자리">`;
 
 function sceneHtml() {
-  const L = S.v.men;
-  const men = L.map((m, i) => `<button class="man${S.owner && !m.read ? ' new' : ''}" data-act="open" data-i="${i}" aria-label="${esc(m.nick)}의 눈사람">${snowman(m.design, '#c9dbe7')}<i>${esc(m.nick)}</i></button>`).join('');
+  const L = S.v.men, k = sky();
+  const men = L.map((m, i) => `<button class="man${S.owner && !m.read ? ' new' : ''}" data-act="open" data-i="${i}" aria-label="${esc(m.nick)}의 눈사람">${snowman(m.design, k.shadow)}<i>${esc(m.nick)}</i></button>`).join('');
   const empty = L.length ? '' : `<p class="empty">${S.owner ? '아직 눈사람이 없어요.<br>링크를 보내면 여기에 세워져요' : '아직 눈사람이 없어요.<br>첫 눈사람을 세워 주세요'}</p>`;
-  return `<div class="scene" id="scene"><div class="land" id="land">${hillBg()}${men}${empty}</div></div>`;
+  return `<div class="scenewrap"><div class="scene" id="scene" style="background:${k.sky}"><div class="land" id="land">${hillBg()}${men}${empty}</div></div><canvas class="snowcv" id="snowcv" aria-hidden="true"></canvas><button class="skybtn" data-act="sky" aria-label="${k.night ? '낮으로 바꾸기' : '밤으로 바꾸기'}">${k.night
+    ? `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#e5bf45"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="#e5bf45" stroke-width="2" stroke-linecap="round"/></svg>`
+    : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="#5d6fa8"/></svg>`}</button></div>`;
 }
 function layoutScene() {
   const sc = $('scene'), land = $('land'); if (!sc) return;
@@ -161,8 +171,55 @@ function layoutScene() {
     const c = i % 7, r = Math.floor(i / 7) * 2 + (c < 4 ? 0 : 1), x = c < 4 ? [14, 38, 62, 86][c] : [26, 50, 74][c - 4], b = top + (r + 1) * pitch;
     el.style.width = w + 'px'; el.style.left = x + '%'; el.style.top = b + 'px'; el.style.zIndex = r + 1; maxB = Math.max(maxB, b);
   });
-  land.style.background = `linear-gradient(#a9cbdb 0 ${W * .34}px,#e6f0f6 ${W * .34}px)`;
+  const k = sky(); land.style.background = `linear-gradient(${k.sky} 0 ${W * .34}px,${k.ground} ${W * .34}px)`;
   land.style.height = Math.max(sc.clientHeight, maxB + 28) + 'px';
+}
+
+/* 내리는 눈: 손가락이나 마우스를 피해 흩어지고, 누르면 눈가루가 튀어요 */
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const snow = { flakes: [], cv: null, ctx: null, w: 0, h: 0, raf: 0, ptr: null, last: 0 };
+const newFlake = any => ({ x: Math.random() * snow.w, y: any ? Math.random() * snow.h : -6, r: 1.2 + Math.random() * 2.4, vy: 18 + Math.random() * 34, vx: 0, vy2: 0, ph: Math.random() * 6.28, sw: 6 + Math.random() * 14, a: .65 + Math.random() * .35 });
+function snowAttach() {
+  const cv = $('snowcv'); snow.cv = cv; if (!cv) return;
+  const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+  snow.w = r.width; snow.h = r.height; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  snow.ctx = cv.getContext('2d'); snow.ctx.setTransform(d, 0, 0, d, 0, 0);
+  const want = Math.round(Math.min(70, Math.max(26, snow.w * snow.h / 5200)));
+  snow.flakes = snow.flakes.filter(f => f.x <= snow.w + 20 && f.y <= snow.h + 6);
+  while (snow.flakes.filter(f => !f.burst).length < want) snow.flakes.push(newFlake(true));
+  if (REDUCED) return snowDraw();
+  if (!snow.raf) { snow.last = performance.now(); snow.raf = requestAnimationFrame(snowTick); }
+}
+function snowTick(t) {
+  if (!snow.cv || !snow.cv.isConnected) { snow.raf = 0; return; }
+  const dt = Math.min(.05, (t - snow.last) / 1000); snow.last = t;
+  const p = snow.ptr && t - snow.ptr.t < 900 ? snow.ptr : null, damp = Math.pow(.06, dt);
+  for (const f of snow.flakes) {
+    f.ph += dt * 1.3;
+    if (p) { const dx = f.x - p.x, dy = f.y - p.y, d2 = dx * dx + dy * dy; if (d2 < 8100 && d2 > 1) { const d = Math.sqrt(d2), k = (1 - d / 90) * 620 * dt; f.vx += dx / d * k; f.vy2 += dy / d * k; } }
+    f.vx *= damp; f.vy2 *= damp;
+    f.x += (f.vx + Math.sin(f.ph) * f.sw) * dt; f.y += (f.vy + f.vy2) * dt;
+    if (f.burst) { f.life -= dt; if (f.life <= 0) f.dead = true; }
+    if (f.y > snow.h + 6 || f.x < -20 || f.x > snow.w + 20) { if (f.burst) f.dead = true; else Object.assign(f, newFlake(false)); }
+  }
+  snow.flakes = snow.flakes.filter(f => !f.dead);
+  snowDraw(); snow.raf = requestAnimationFrame(snowTick);
+}
+function snowDraw() {
+  const c = snow.ctx; if (!c) return; c.clearRect(0, 0, snow.w, snow.h); c.fillStyle = '#fffdf8';
+  for (const f of snow.flakes) { c.globalAlpha = f.burst ? Math.min(1, f.life) * f.a : f.a; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.283); c.fill(); }
+  c.globalAlpha = 1;
+}
+function snowBurst(x, y) {
+  if (REDUCED) return;
+  for (let i = 0; i < 16; i++) { const a = Math.random() * 6.283, v = 40 + Math.random() * 130; snow.flakes.push({ x, y, r: 1.4 + Math.random() * 2.6, vy: 30 + Math.random() * 30, vx: Math.cos(a) * v, vy2: Math.sin(a) * v - 70, ph: 0, sw: 4, a: 1, burst: true, life: 1.4 + Math.random() }); }
+  const extra = snow.flakes.filter(f => f.burst).length - 120; if (extra > 0) { let n = extra; snow.flakes = snow.flakes.filter(f => !(f.burst && n-- > 0)); }
+}
+function snowPointer(e, tap) {
+  if (!snow.cv || !snow.cv.isConnected) return;
+  const r = snow.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (x < 0 || y < 0 || x > r.width || y > r.height) return;
+  snow.ptr = { x, y, t: performance.now() }; if (tap) snowBurst(x, y);
 }
 
 function view() {
@@ -176,7 +233,7 @@ function view() {
       if (!mine.length && !pz.length) return `<div class="scr center">${prevw({ shape: 'classic', hat: 'santa', nose: 'carrot', acc: 'scarf', color: 'red' })}<h3>눈사람 마을</h3><p>내 마을을 만들고 링크를 보내면<br>받은 사람이 눈사람 편지를 세워 줘요</p><button class="btn pri" data-act="go" data-to="create">내 마을 만들기</button><button class="link" data-act="go" data-to="find">이미 만든 마을이 있어요</button><button class="link" data-act="go" data-to="pcreate">그룹 광장 만들기</button></div>`;
       const vcards = mine.map(([c, o], i) => { const h = S.home.v[c]; return `<button class="hcard${h && h.un ? ' new' : ''}" data-act="govillage" data-c="${esc(c)}"><span class="hico">${miniHouse(i)}</span><span class="htx"><b>${esc(vname(o.nickname))}</b><small>${h ? `눈사람 ${h.count}명` : '불러오는 중…'}</small></span>${h && h.un ? `<i class="hnew">새 편지 ${h.un}통</i>` : ''}</button>`; }).join('');
       const pcards = pz.map(([c, p], i) => { const h = S.home.p[c]; return `<button class="hcard" data-act="goplaza" data-c="${esc(c)}"><span class="hico two">${miniHouse(i + 1)}${miniHouse(i + 3)}</span><span class="htx"><b>${esc(p.name)}</b><small>${h ? `마을 ${h.count}곳` : '불러오는 중…'}</small></span></button>`; }).join('');
-      return `<div class="scr home"><h3>눈사람 마을</h3>`
+      return `<div class="scr home"><h3 class="brand">${LOGO}눈사람 마을</h3>`
         + `<section><h4>내 마을</h4>${vcards || `<p class="fine">아직 내 마을이 없어요. 마을을 만들면 눈사람 편지를 받을 수 있어요.</p><button class="btn pri" data-act="go" data-to="create">내 마을 만들기</button>`}</section>`
         + `<section><h4>내 광장</h4>${pcards || `<p class="fine">광장을 만들면 여러 마을을 링크 하나로 모을 수 있어요.</p><button class="btn" data-act="go" data-to="pcreate">그룹 광장 만들기</button>`}</section>`
         + `<div class="hlinks">${pz.length ? `<button class="link" data-act="go" data-to="pcreate">광장 하나 더 만들기</button>` : ''}</div></div>`;
@@ -186,7 +243,7 @@ function view() {
     case 'share': return `${homeRow}<div class="scr center"><h3>${esc(iga(vname(S.v.nickname)))} 생겼어요</h3><p>이 링크를 받은 사람은 누구나<br>눈사람을 세우러 올 수 있어요</p><div class="linkbox"><span>${esc(vLink(S.v.code))}</span><button class="btn sm" data-act="copy">복사</button></div><p class="fine">링크는 꼭 보관해 두세요. 다른 기기에서 내 마을에 들어갈 때 필요해요.</p>${S.plazaCode ? `<p class="fine">${esc(S.p ? S.p.name : '광장')}에도 등록했어요.</p>` : ''}<button class="btn pri" data-act="tovillage">내 마을 보러 가기</button>${S.plazaCode ? `<button class="btn" data-act="toplaza">광장으로 가기</button>` : ''}</div>`;
     case 'village': {
       const L = S.v.men, un = L.filter(m => !m.read).length, own = S.owner, name = vname(S.v.nickname);
-      return `<div class="backrow split">${S.plazaCode ? `<button class="link" data-act="toplaza">‹ ${esc(S.p ? ro(S.p.name) : '광장으로')}</button>` : '<span></span>'}${homeBtn}</div><div class="vtop${own ? ' mine' : ''}"><div>${own ? `<i class="badge">내 마을</i>` : ''}<b>${esc(name)}</b><span>눈사람 ${L.length}명${own ? ` · 새 편지 ${un}통` : ''}</span></div>${own ? `<button class="btn sm" data-act="copy">링크 복사</button>` : `<button class="btn sm" data-act="pinopen">주인 입장</button>`}</div>${sceneHtml()}<div class="vbot">${own
+      return `${S.plazaCode ? `<div class="backrow"><button class="link" data-act="toplaza">‹ ${esc(S.p ? ro(S.p.name) : '광장으로')}</button></div>` : ''}<div class="vtop${own ? ' mine' : ''}"><div>${own ? `<i class="badge">내 마을</i>` : ''}<b>${esc(name)}</b><span>눈사람 ${L.length}명${own ? ` · 새 편지 ${un}통` : ''}</span></div><span class="vact">${own ? `<button class="btn sm" data-act="copy">링크 복사</button>` : `<button class="btn sm" data-act="pinopen">주인 입장</button>`}${homeBtn}</span></div>${sceneHtml()}<div class="vbot">${own
         ? `<p>${!L.length ? '오른쪽 위 링크 복사로 마을을 알려 보세요' : un ? '빛나는 눈사람을 눌러 새 편지를 읽어 보세요' : '눈사람을 누르면 편지를 다시 볼 수 있어요'}</p>`
         : `<p>눈사람을 세우고 편지를 남겨 보세요</p><button class="btn pri" data-act="go" data-to="build">눈사람 세우기</button>`}</div>`;
     }
@@ -197,7 +254,7 @@ function view() {
     case 'pshare': return `${homeRow}<div class="scr center"><h3>${esc(iga(S.p.name))} 생겼어요</h3><p>이 링크를 받은 사람은<br>광장에 자기 마을을 등록하고<br>서로의 마을에 놀러 갈 수 있어요</p><div class="linkbox"><span>${esc(pLink(S.p.code))}</span><button class="btn sm" data-act="copy">복사</button></div><button class="btn pri" data-act="toplaza">광장으로 가기</button></div>`;
     case 'plaza': {
       const mine = owners(), pl = planted(), V = S.p.villages, canReg = !V.some(v => mine[v.code]) || Object.keys(mine).some(c => !V.some(v => v.code === c));
-      return `${homeRow}<div class="vtop"><div><b>${esc(S.p.name)}</b><span>마을 ${V.length}곳</span></div><button class="btn sm" data-act="copy">링크 복사</button></div><div class="scr plaza">${V.length ? V.map((v, i) => `<button class="door" data-act="enterv" data-c="${esc(v.code)}">${miniHouse(i)}${esc(vname(v.nickname))}${mine[v.code] ? `<small class="me">내 마을</small>` : pl.includes(v.code) ? `<small class="dn">눈사람 세움</small>` : `<small>눈사람 ${v.count}명</small>`}</button>`).join('') : `<p class="none">아직 등록된 마을이 없어요.<br>첫 번째로 내 마을을 등록해 보세요</p>`}</div><div class="vbot">${canReg ? `<button class="btn" data-act="go" data-to="preg">내 마을 등록하기</button>` : `<button class="link" data-act="unregopen">광장에서 내 마을 빼기</button>`}</div>`;
+      return `<div class="vtop"><div><b>${esc(S.p.name)}</b><span>마을 ${V.length}곳</span></div><span class="vact"><button class="btn sm" data-act="copy">링크 복사</button>${homeBtn}</span></div><div class="scr plaza">${V.length ? V.map((v, i) => `<button class="door" data-act="enterv" data-c="${esc(v.code)}">${miniHouse(i)}${esc(vname(v.nickname))}${mine[v.code] ? `<small class="me">내 마을</small>` : pl.includes(v.code) ? `<small class="dn">눈사람 세움</small>` : `<small>눈사람 ${v.count}명</small>`}</button>`).join('') : `<p class="none">아직 등록된 마을이 없어요.<br>첫 번째로 내 마을을 등록해 보세요</p>`}</div><div class="vbot">${canReg ? `<button class="btn" data-act="go" data-to="preg">내 마을 등록하기</button>` : `<button class="link" data-act="unregopen">광장에서 내 마을 빼기</button>`}</div>`;
     }
     case 'preg': {
       const mine = Object.entries(owners()).filter(([c]) => !S.p.villages.some(v => v.code === c));
@@ -222,7 +279,7 @@ function overlays() {
 }
 function render() {
   $('app').innerHTML = (LIVE ? '' : `<div class="banner">미리보기 모드예요. 눈사람이 이 기기에만 저장돼요</div>`) + view() + overlays();
-  if (S.screen === 'village') layoutScene();
+  if (S.screen === 'village') { layoutScene(); snowAttach(); }
 }
 let tt; function toast(t) { S.toast = t; render(); clearTimeout(tt); tt = setTimeout(() => { S.toast = ''; render(); }, 2200); }
 const val = id => ($(id)?.value || '').trim();
@@ -339,6 +396,7 @@ async function act(a, b, e) {
   if (a === 'enterv') return openVillage(b.dataset.c);
   if (a === 'newforplaza') { S.joinPlaza = S.p.code; return go('create'); }
   if (a === 'copy') { const t = b.closest('.linkbox')?.querySelector('span')?.textContent || (S.screen === 'plaza' ? pLink(S.p.code) : vLink(S.v.code)); return copyText(t); }
+  if (a === 'sky') { skyPick = sky().night ? 'day' : 'night'; return render(); }
   if (a === 'pinopen') { S.sheet = 'pin'; render(); return $('pin')?.focus(); }
   if (a === 'unregopen') { S.sheet = 'unreg'; return render(); }
   if (a === 'sheetclose') { S.sheet = ''; return render(); }
@@ -428,7 +486,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (s && s !== 'loading' && (!['village', 'share', 'build', 'write', 'done'].includes(s) || S.v) && (!['plaza', 'pshare', 'preg'].includes(s) || S.p)) { S.screen = s === 'done' || s === 'share' ? (S.v ? 'village' : 'home') : s; S.sheet = ''; S.open = null; render(); if (S.screen === 'home') loadHome(); }
     else route();
   });
-  window.addEventListener('resize', () => { if (S.screen === 'village') layoutScene(); });
+  window.addEventListener('resize', () => { if (S.screen === 'village') { layoutScene(); snowAttach(); } });
+  app.addEventListener('pointermove', e => snowPointer(e, false));
+  app.addEventListener('pointerdown', e => { if (S.open == null && !S.sheet) snowPointer(e, true); });
   route();
 });
 })();

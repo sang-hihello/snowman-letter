@@ -69,6 +69,15 @@ h4{margin:0;font-size:17px;font-weight:400;color:var(--muted)}
 .vbot{padding:10px 16px 14px;border-top:2px solid var(--pencil);display:flex;flex-direction:column;gap:6px;align-items:center;flex:none}
 .vbot p{font-size:17px;color:var(--muted);text-align:center;line-height:1.3;text-wrap:balance}
 
+.vact{display:flex;gap:6px;align-items:center;flex:none}
+.homeb{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 6px}
+.homeb svg{width:22px;height:22px;display:block;flex:none}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:40px;height:40px;flex:none}
+.scenewrap{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+.skybtn{position:absolute;top:10px;right:10px;z-index:6;width:42px;height:42px;border-radius:50%;border:2px solid var(--pencil);background:rgba(255,253,248,.9);padding:8px;display:grid;place-items:center}
+.skybtn svg{width:100%;height:100%;display:block}
+.snowcv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 .scene{flex:1;min-height:0;position:relative;overflow-x:hidden;overflow-y:auto;background:var(--sky);isolation:isolate}
 .land{position:relative;width:100%;min-height:100%;background:linear-gradient(var(--sky) 0 40vw,var(--ground) 40vw)}
 .land .bg{position:absolute;top:0;left:0;width:100%;height:auto;display:block}
