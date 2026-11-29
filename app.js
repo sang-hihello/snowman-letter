@@ -95,6 +95,10 @@ const ls = {
 const owners = () => ls.get('sv_owners', {});
 const setOwner = (code, pin, nickname) => { const o = owners(); o[code] = { pin, nickname }; ls.set('sv_owners', o); };
 const dropOwner = code => { const o = owners(); delete o[code]; ls.set('sv_owners', o); };
+const plazas = () => ls.get('sv_plazas', {});
+const setPlaza = (code, name) => { const p = plazas(); p[code] = { name }; ls.set('sv_plazas', p); };
+const dropPlaza = code => { const p = plazas(); delete p[code]; ls.set('sv_plazas', p); };
+const hasHome = () => Object.keys(owners()).length + Object.keys(plazas()).length > 0;
 const planted = () => ls.get('sv_planted', []);
 const addPlanted = code => { const p = planted(); if (!p.includes(code)) { p.push(code); ls.set('sv_planted', p); } };
 
@@ -132,7 +136,7 @@ function mock(fn, a) {
 const S = {
   screen: 'loading', v: null, owner: false, pin: '', p: null, plazaCode: '', joinPlaza: '',
   draft: { shape: 'classic', hat: 'beanie', nose: 'carrot', acc: 'scarf', color: 'red' },
-  open: null, flipped: false, sheet: '', unreg: '', toast: '', busy: false, lastMan: null
+  home: { v: {}, p: {} }, open: null, flipped: false, sheet: '', unreg: '', toast: '', busy: false, lastMan: null
 };
 const BACK = { create: 'home', find: 'home', pcreate: 'home', build: 'village', write: 'build', preg: 'plaza' };
 
@@ -165,18 +169,22 @@ function view() {
     case 'loading': return `<div class="scr center"><p>눈을 굴리는 중이에요…</p></div>`;
     case 'missing': return `<div class="scr center"><h3>찾지 못했어요</h3><p>링크가 잘못됐거나 연결에 문제가 있어요.</p><button class="btn" data-act="home">처음으로</button></div>`;
     case 'home': {
-      const mine = Object.entries(owners());
-      return `<div class="scr center">${prevw({ shape: 'classic', hat: 'santa', nose: 'carrot', acc: 'scarf', color: 'red' })}<h3>눈사람 마을</h3><p>내 마을을 만들고 링크를 보내면<br>받은 사람이 눈사람 편지를 세워 줘요</p>`
-        + mine.map(([c, o]) => `<button class="btn pri" data-act="govillage" data-c="${esc(c)}">${esc(ro(vname(o.nickname)))} 가기</button>`).join('')
-        + `<button class="btn${mine.length ? '' : ' pri'}" data-act="go" data-to="create">${mine.length ? '마을 하나 더 만들기' : '내 마을 만들기'}</button>`
-        + `<button class="link" data-act="go" data-to="find">이미 만든 마을이 있어요</button><button class="link" data-act="go" data-to="pcreate">그룹 광장 만들기</button></div>`;
+      const mine = Object.entries(owners()), pz = Object.entries(plazas());
+      // 처음 온 사람: 만들기 안내. 마을이나 광장이 있는 사람: 내 것들을 모아 보는 홈
+      if (!mine.length && !pz.length) return `<div class="scr center">${prevw({ shape: 'classic', hat: 'santa', nose: 'carrot', acc: 'scarf', color: 'red' })}<h3>눈사람 마을</h3><p>내 마을을 만들고 링크를 보내면<br>받은 사람이 눈사람 편지를 세워 줘요</p><button class="btn pri" data-act="go" data-to="create">내 마을 만들기</button><button class="link" data-act="go" data-to="find">이미 만든 마을이 있어요</button><button class="link" data-act="go" data-to="pcreate">그룹 광장 만들기</button></div>`;
+      const vcards = mine.map(([c, o], i) => { const h = S.home.v[c]; return `<button class="hcard${h && h.un ? ' new' : ''}" data-act="govillage" data-c="${esc(c)}"><span class="hico">${miniHouse(i)}</span><span class="htx"><b>${esc(vname(o.nickname))}</b><small>${h ? `눈사람 ${h.count}명` : '불러오는 중…'}</small></span>${h && h.un ? `<i class="hnew">새 편지 ${h.un}통</i>` : ''}</button>`; }).join('');
+      const pcards = pz.map(([c, p], i) => { const h = S.home.p[c]; return `<button class="hcard" data-act="goplaza" data-c="${esc(c)}"><span class="hico two">${miniHouse(i + 1)}${miniHouse(i + 3)}</span><span class="htx"><b>${esc(p.name)}</b><small>${h ? `마을 ${h.count}곳` : '불러오는 중…'}</small></span></button>`; }).join('');
+      return `<div class="scr home"><h3>눈사람 마을</h3>`
+        + `<section><h4>내 마을</h4>${vcards || `<p class="fine">아직 내 마을이 없어요. 마을을 만들면 눈사람 편지를 받을 수 있어요.</p><button class="btn pri" data-act="go" data-to="create">내 마을 만들기</button>`}</section>`
+        + `<section><h4>내 광장</h4>${pcards || `<p class="fine">광장을 만들면 여러 마을을 링크 하나로 모을 수 있어요.</p><button class="btn" data-act="go" data-to="pcreate">그룹 광장 만들기</button>`}</section>`
+        + `<div class="hlinks">${mine.length ? `<button class="link" data-act="go" data-to="create">마을 하나 더 만들기</button>` : ''}${pz.length ? `<button class="link" data-act="go" data-to="pcreate">광장 하나 더 만들기</button>` : ''}<button class="link" data-act="go" data-to="find">다른 기기에서 만든 마을 찾기</button></div></div>`;
     }
     case 'create': return `${back}<div class="scr"><h3>내 마을 만들기</h3><label>닉네임<small>8자까지. 서연이라고 쓰면 서연의 마을이 돼요. 다른 사람과 겹쳐도 괜찮아요</small><input id="vname" maxlength="8" autocomplete="off" placeholder="예: 서연"></label><label>비밀번호<small>숫자 4자리. 편지를 읽을 때 필요하고 다시 찾을 수 없어요</small>${pinField('vpw')}</label><p class="err" id="err" role="alert"></p><button class="btn pri" data-act="create">마을 만들기</button></div>`;
     case 'find': return `${back}<div class="scr"><h3>내 마을 찾기</h3><p>마을 링크와 비밀번호를 넣으면 주인으로 들어가요.</p><label>마을 링크<input id="fname" autocomplete="off" placeholder="받아 둔 링크를 붙여넣어 주세요"></label><label>비밀번호${pinField('fpw')}</label><p class="err" id="err" role="alert"></p><button class="btn pri" data-act="find">들어가기</button></div>`;
     case 'share': return `<div class="scr center"><h3>${esc(iga(vname(S.v.nickname)))} 생겼어요</h3><p>이 링크를 받은 사람은 누구나<br>눈사람을 세우러 올 수 있어요</p><div class="linkbox"><span>${esc(vLink(S.v.code))}</span><button class="btn sm" data-act="copy">복사</button></div><p class="fine">링크는 꼭 보관해 두세요. 다른 기기에서 내 마을에 들어갈 때 필요해요.</p>${S.plazaCode ? `<p class="fine">${esc(S.p ? S.p.name : '광장')}에도 등록했어요.</p>` : ''}<button class="btn pri" data-act="tovillage">내 마을 보러 가기</button>${S.plazaCode ? `<button class="btn" data-act="toplaza">광장으로 가기</button>` : ''}</div>`;
     case 'village': {
       const L = S.v.men, un = L.filter(m => !m.read).length, own = S.owner, name = vname(S.v.nickname);
-      return `${S.plazaCode ? `<div class="backrow"><button class="link" data-act="toplaza">‹ ${esc(S.p ? ro(S.p.name) : '광장으로')}</button></div>` : ''}<div class="vtop${own ? ' mine' : ''}"><div>${own ? `<i class="badge">내 마을</i>` : ''}<b>${esc(name)}</b><span>눈사람 ${L.length}명${own ? ` · 새 편지 ${un}통` : ''}</span></div>${own ? `<button class="btn sm" data-act="copy">링크 복사</button>` : `<button class="btn sm" data-act="pinopen">주인 입장</button>`}</div>${sceneHtml()}<div class="vbot">${own
+      return `${S.plazaCode || hasHome() ? `<div class="backrow split">${S.plazaCode ? `<button class="link" data-act="toplaza">‹ ${esc(S.p ? ro(S.p.name) : '광장으로')}</button>` : '<span></span>'}${hasHome() ? `<button class="link" data-act="home">홈</button>` : ''}</div>` : ''}<div class="vtop${own ? ' mine' : ''}"><div>${own ? `<i class="badge">내 마을</i>` : ''}<b>${esc(name)}</b><span>눈사람 ${L.length}명${own ? ` · 새 편지 ${un}통` : ''}</span></div>${own ? `<button class="btn sm" data-act="copy">링크 복사</button>` : `<button class="btn sm" data-act="pinopen">주인 입장</button>`}</div>${sceneHtml()}<div class="vbot">${own
         ? `<p>${!L.length ? '오른쪽 위 링크 복사로 마을을 알려 보세요' : un ? '빛나는 눈사람을 눌러 새 편지를 읽어 보세요' : '눈사람을 누르면 편지를 다시 볼 수 있어요'}</p>`
         : `<p>눈사람을 세우고 편지를 남겨 보세요</p><button class="btn pri" data-act="go" data-to="build">눈사람 세우기</button>`}</div>`;
     }
@@ -187,7 +195,7 @@ function view() {
     case 'pshare': return `<div class="scr center"><h3>${esc(iga(S.p.name))} 생겼어요</h3><p>이 링크를 받은 사람은<br>광장에 자기 마을을 등록하고<br>서로의 마을에 놀러 갈 수 있어요</p><div class="linkbox"><span>${esc(pLink(S.p.code))}</span><button class="btn sm" data-act="copy">복사</button></div><button class="btn pri" data-act="toplaza">광장으로 가기</button></div>`;
     case 'plaza': {
       const mine = owners(), pl = planted(), V = S.p.villages, canReg = !V.some(v => mine[v.code]) || Object.keys(mine).some(c => !V.some(v => v.code === c));
-      return `<div class="vtop"><div><b>${esc(S.p.name)}</b><span>마을 ${V.length}곳</span></div><button class="btn sm" data-act="copy">링크 복사</button></div><div class="scr plaza">${V.length ? V.map((v, i) => `<button class="door" data-act="enterv" data-c="${esc(v.code)}">${miniHouse(i)}${esc(vname(v.nickname))}${mine[v.code] ? `<small class="me">내 마을</small>` : pl.includes(v.code) ? `<small class="dn">눈사람 세움</small>` : `<small>눈사람 ${v.count}명</small>`}</button>`).join('') : `<p class="none">아직 등록된 마을이 없어요.<br>첫 번째로 내 마을을 등록해 보세요</p>`}</div><div class="vbot">${canReg ? `<button class="btn" data-act="go" data-to="preg">내 마을 등록하기</button>` : `<button class="link" data-act="unregopen">광장에서 내 마을 빼기</button>`}</div>`;
+      return `<div class="backrow split"><span></span><button class="link" data-act="home">홈</button></div><div class="vtop"><div><b>${esc(S.p.name)}</b><span>마을 ${V.length}곳</span></div><button class="btn sm" data-act="copy">링크 복사</button></div><div class="scr plaza">${V.length ? V.map((v, i) => `<button class="door" data-act="enterv" data-c="${esc(v.code)}">${miniHouse(i)}${esc(vname(v.nickname))}${mine[v.code] ? `<small class="me">내 마을</small>` : pl.includes(v.code) ? `<small class="dn">눈사람 세움</small>` : `<small>눈사람 ${v.count}명</small>`}</button>`).join('') : `<p class="none">아직 등록된 마을이 없어요.<br>첫 번째로 내 마을을 등록해 보세요</p>`}</div><div class="vbot">${canReg ? `<button class="btn" data-act="go" data-to="preg">내 마을 등록하기</button>` : `<button class="link" data-act="unregopen">광장에서 내 마을 빼기</button>`}</div>`;
     }
     case 'preg': {
       const mine = Object.entries(owners()).filter(([c]) => !S.p.villages.some(v => v.code === c));
@@ -226,7 +234,25 @@ function setUrl(replace) {
   const url = location.pathname + q;
   try { history[replace ? 'replaceState' : 'pushState']({ screen: S.screen }, '', url); } catch (e) { /* file:// 등에서는 주소를 못 바꿔도 계속 동작 */ }
 }
-function go(screen, replace) { S.screen = screen; S.sheet = ''; S.open = null; setUrl(replace); render(); }
+function go(screen, replace) { S.screen = screen; S.sheet = ''; S.open = null; setUrl(replace); render(); if (screen === 'home') loadHome(); }
+// 홈 카드에 보여 줄 눈사람 수, 새 편지 수, 광장의 마을 수
+async function loadHome() {
+  const jobs = [
+    ...Object.entries(owners()).map(async ([c, o]) => {
+      const r = await rpc('owner_get', { p_code: c, p_pin: o.pin });
+      if (r.ok) S.home.v[c] = { count: r.snowmen.length, un: r.snowmen.filter(m => !m.read).length };
+      else if (r.error === 'NOT_FOUND' || r.error === 'WRONG_PIN') dropOwner(c);
+    }),
+    ...Object.keys(plazas()).map(async c => {
+      const r = await rpc('get_plaza', { p_code: c });
+      if (r.ok) { S.home.p[c] = { count: r.villages.length }; setPlaza(c, r.name); }
+      else if (r.error === 'NOT_FOUND') dropPlaza(c);
+    })
+  ];
+  if (!jobs.length) return;
+  await Promise.all(jobs);
+  if (S.screen === 'home' && !$('err')) render();
+}
 async function openVillage(code, replace) {
   S.screen = 'loading'; S.sheet = ''; S.open = null; render();
   const o = owners()[code]; let r = null; S.owner = false; S.pin = '';
@@ -239,8 +265,8 @@ async function openVillage(code, replace) {
 async function openPlaza(code, replace) {
   S.screen = 'loading'; S.sheet = ''; S.open = null; render();
   const r = await rpc('get_plaza', { p_code: code });
-  if (!r.ok) { S.p = null; S.plazaCode = ''; return go('missing', replace); }
-  S.p = { code: r.code, name: r.name, villages: r.villages || [] }; S.plazaCode = r.code;
+  if (!r.ok) { if (r.error === 'NOT_FOUND') dropPlaza(code); S.p = null; S.plazaCode = ''; return go('missing', replace); }
+  S.p = { code: r.code, name: r.name, villages: r.villages || [] }; S.plazaCode = r.code; setPlaza(r.code, r.name);
   go('plaza', replace);
 }
 async function route() {
@@ -304,6 +330,7 @@ async function act(a, b, e) {
   if (a === 'go') { if (b.dataset.to === 'create') S.joinPlaza = ''; return go(b.dataset.to); }
   if (a === 'back') { if (history.state && history.length > 1) return history.back(); return go(BACK[S.screen] || 'home'); }
   if (a === 'home') { S.v = null; S.p = null; S.plazaCode = ''; return go('home'); }
+  if (a === 'goplaza') return openPlaza(b.dataset.c);
   if (a === 'govillage') { S.plazaCode = ''; S.p = null; return openVillage(b.dataset.c); }
   if (a === 'tovillage') return openVillage(S.v.code);
   if (a === 'toplaza') return openPlaza(S.plazaCode || (S.p && S.p.code));
@@ -361,7 +388,7 @@ async function act(a, b, e) {
     const n = val('pname'); if (!n) return err('광장 이름을 적어 주세요.');
     busy(b, true); const r = await rpc('create_plaza', { p_name: n }); busy(b, false);
     if (!r.ok) return err(errText(r));
-    S.p = { code: r.code, name: r.name, villages: [] }; S.plazaCode = r.code; return go('pshare');
+    S.p = { code: r.code, name: r.name, villages: [] }; S.plazaCode = r.code; setPlaza(r.code, r.name); return go('pshare');
   }
   if (a === 'reg' || a === 'regmine') {
     let c, p;
@@ -396,7 +423,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   window.addEventListener('popstate', e => {
     const s = e.state && e.state.screen;
-    if (s && s !== 'loading' && (!['village', 'share', 'build', 'write', 'done'].includes(s) || S.v) && (!['plaza', 'pshare', 'preg'].includes(s) || S.p)) { S.screen = s === 'done' || s === 'share' ? (S.v ? 'village' : 'home') : s; S.sheet = ''; S.open = null; render(); }
+    if (s && s !== 'loading' && (!['village', 'share', 'build', 'write', 'done'].includes(s) || S.v) && (!['plaza', 'pshare', 'preg'].includes(s) || S.p)) { S.screen = s === 'done' || s === 'share' ? (S.v ? 'village' : 'home') : s; S.sheet = ''; S.open = null; render(); if (S.screen === 'home') loadHome(); }
     else route();
   });
   window.addEventListener('resize', () => { if (S.screen === 'village') layoutScene(); });

@@ -46,6 +46,20 @@ textarea{font-size:18px;line-height:27px;resize:none;min-height:200px;flex:1;pad
 .banner{flex:none;background:var(--yellow);font-size:14px;text-align:center;padding:2px 8px;line-height:1.4}
 
 .backrow{padding:8px 12px 0;flex:none}
+.backrow.split{display:flex;justify-content:space-between;align-items:center}
+.scr.home{gap:20px}
+.scr.home section{display:flex;flex-direction:column;gap:8px}
+h4{margin:0;font-size:17px;font-weight:400;color:var(--muted)}
+.hcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--snow);border:2px solid var(--pencil);border-radius:16px;padding:8px 12px;line-height:1.25}
+.hcard.new{background:#fff1c4}
+.hico{width:56px;flex:none;background:var(--blob);border-radius:12px;padding:4px 5px 2px;display:flex;align-items:flex-end}
+.hico svg{display:block;width:100%;height:auto;min-width:0}
+.hico.two svg{width:50%}
+.htx{flex:1;min-width:0;display:flex;flex-direction:column}
+.htx b{font-weight:400;font-size:21px;overflow-wrap:anywhere}
+.htx small{font-size:15px;color:var(--muted)}
+.hnew{font-style:normal;font-size:14px;background:var(--yellow);border-radius:9px;padding:0 7px;white-space:nowrap;flex:none}
+.hlinks{display:flex;flex-direction:column;align-items:center;margin-top:auto}
 .vtop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:2px solid var(--pencil);flex:none}
 .vtop>div{display:flex;flex-direction:column;min-width:0;gap:2px}
 .vtop b{font-size:25px;font-weight:400;line-height:1.1;overflow-wrap:anywhere}
